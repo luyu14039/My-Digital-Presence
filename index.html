@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Digital Presence</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans SC', sans-serif; background-color: #050505; color: #e2e8f0; overflow-x: hidden; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .bg-noise { position: fixed; inset: 0; z-index: -20; background-image: radial-gradient(circle at 15% 50%, rgba(34, 197, 94, 0.08), transparent 25%), radial-gradient(circle at 85% 30%, rgba(59, 130, 246, 0.08), transparent 25%); background-attachment: fixed; }
+        .bg-grid { position: fixed; inset: 0; z-index: -19; background-size: 50px 50px; background-image: linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px); mask-image: radial-gradient(circle at center, black 40%, transparent 100%); pointer-events: none; }
+        .glass-card { background: rgba(20, 20, 23, 0.65); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4); transition: all 0.3s ease; }
+        .glass-card:hover { border-color: rgba(255, 255, 255, 0.15); transform: translateY(-2px); }
+        .pulse-ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background-color: inherit; animation: pulse-ring 2.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; z-index: -1; }
+        @keyframes pulse-ring { 0% { transform: scale(0.8); opacity: 0.5; } 100% { transform: scale(2.2); opacity: 0; } }
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+        /* Timeline */
+        .timeline-line { position: absolute; left: 7px; top: 10px; bottom: 0; width: 2px; background: rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body>
+    <div class="bg-noise"></div>
+    <div class="bg-grid"></div>
+
+    <div id="app" class="min-h-screen flex flex-col items-center justify-center p-4">
+        
+        <!-- Setting Button -->
+        <button @click="showSettings = true" class="fixed top-6 right-6 text-gray-500 hover:text-white z-50 p-2 glass-card rounded-full"><i class="fas fa-cog"></i></button>
+
+        <!-- Settings Modal -->
+        <transition name="fade">
+            <div v-if="showSettings" class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
+                <div class="glass-card w-full max-w-sm p-8 rounded-2xl relative">
+                    <button @click="showSettings = false" class="absolute top-4 right-4 text-gray-500 hover:text-white"><i class="fas fa-times"></i></button>
+                    <h2 class="text-xl font-bold mb-6 text-white">🔗 连接配置</h2>
+                    <input v-model="apiUrl" placeholder="https://xxxx.trycloudflare.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-sm text-white mb-4 font-mono">
+                    <button @click="saveSettings" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-lg transition">Save & Connect</button>
+                </div>
+            </div>
+        </transition>
+
+        <!-- Detail Modal (Logs & Timeline) -->
+        <transition name="fade">
+            <div v-if="showDetailModal" class="fixed inset-0 z-40 flex items-center justify-center bg-black/90 p-4" @click.self="showDetailModal = false">
+                <div class="glass-card w-full max-w-4xl h-[85vh] flex flex-col rounded-2xl overflow-hidden">
+                    <div class="p-6 border-b border-white/5 flex justify-between items-center bg-black/20">
+                        <div class="flex gap-4">
+                            <button @click="detailTab='timeline'" :class="['px-4 py-1.5 rounded-lg text-sm font-bold transition', detailTab==='timeline' ? 'bg-white/10 text-white' : 'text-gray-500']">📅 历史时光机</button>
+                            <button @click="detailTab='logs'" :class="['px-4 py-1.5 rounded-lg text-sm font-bold transition', detailTab==='logs' ? 'bg-white/10 text-white' : 'text-gray-500']">📝 复盘日志</button>
+                        </div>
+                        <button @click="showDetailModal = false" class="text-gray-500 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+                    </div>
+                    
+                    <div class="flex-1 overflow-y-auto p-6 scrollbar-thumb-gray-700">
+                        <!-- TIMELINE VIEW -->
+                        <div v-if="detailTab === 'timeline'" class="max-w-3xl mx-auto space-y-8">
+                            <div v-if="!timelineData || Object.keys(timelineData).length === 0" class="text-center text-gray-500 py-10">
+                                <i class="fas fa-hourglass-start text-4xl mb-4 opacity-50"></i><br>
+                                暂无时间轴数据 <br> <span class="text-xs">(持续活动超过5分钟才会社记录)</span>
+                            </div>
+                            
+                            <div v-for="(dayEvents, date) in timelineData" :key="date">
+                                <h3 class="sticky top-0 bg-[#0c0c0e]/95 backdrop-blur py-3 z-10 text-green-400 font-bold border-b border-white/10 mb-6 flex items-center gap-2">
+                                     <i class="far fa-calendar-alt"></i> {{ date }}
+                                </h3>
+                                <div class="relative pl-6 space-y-0">
+                                    <div class="timeline-line"></div>
+                                    <div v-for="(event, idx) in dayEvents" :key="idx" class="relative group pb-8">
+                                        <div :class="['absolute -left-[22px] top-1.5 w-4 h-4 rounded-full border-4 border-[#0c0c0e] shadow-lg box-content', getTimelineColor(event.status)]"></div>
+                                        <div class="flex items-start justify-between gap-4 bg-white/5 p-4 rounded-xl border border-white/5 hover:border-white/10 transition">
+                                            <div>
+                                                <div class="text-base text-gray-200 font-bold flex items-center gap-2">
+                                                    {{ event.app }}
+                                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-black/30 text-gray-400 font-normal uppercase tracking-wider border border-white/5">{{ event.status }}</span>
+                                                </div>
+                                                <div class="text-xs text-mono text-gray-500 mt-1 flex items-center gap-2">
+                                                    <i class="far fa-clock"></i> {{ event.start }} - {{ event.end }}
+                                                </div>
+                                            </div>
+                                            <div class="text-sm font-mono text-cyan-400 font-bold whitespace-nowrap bg-cyan-900/20 px-2 py-1 rounded">{{ Math.round(event.duration_sec / 60) }} min</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- LOGS VIEW -->
+                        <div v-if="detailTab === 'logs'" class="max-w-2xl mx-auto space-y-8">
+                            <div v-if="!groupedLogs || Object.keys(groupedLogs).length === 0" class="text-center text-gray-500 py-10">
+                                暂无日志记录 <br> <span class="text-xs">在主页输入框记录你的想法</span>
+                            </div>
+
+                            <div v-for="(dayLogs, date) in groupedLogs" :key="date">
+                                <h3 class="text-green-400 font-bold mb-3 text-sm sticky top-0 bg-[#0c0c0e] py-2 border-b border-white/5">{{ date }}</h3>
+                                <div class="space-y-3">
+                                    <div v-for="(log, idx) in dayLogs" :key="idx" class="bg-white/5 p-4 rounded-xl border border-white/5 group relative hover:bg-white/10 transition">
+                                        <div class="text-xs text-gray-500 font-mono mb-2 flex justify-between items-center">
+                                            <span><i class="far fa-clock mr-1"></i>{{ log.time }}</span>
+                                            <div class="opacity-0 group-hover:opacity-100 transition flex gap-3">
+                                                <button @click="startEdit(date, idx, log.text)" class="text-blue-400 hover:text-white transition" title="Edit"><i class="fas fa-pen"></i></button>
+                                                <button @click="deleteLog(date, idx)" class="text-red-400 hover:text-red-300 transition" title="Delete"><i class="fas fa-trash"></i></button>
+                                            </div>
+                                        </div>
+                                        
+                                        <div v-if="editingLog && editingLog.date === date && editingLog.index === idx">
+                                            <textarea v-model="editingLog.text" @keydown.ctrl.enter="saveEdit" @keydown.esc="cancelEdit" rows="2" class="w-full bg-black/40 text-white rounded-lg p-3 border border-green-500/50 focus:outline-none focus:border-green-500 text-sm font-sans resize-none" ref="editInput"></textarea>
+                                            <div class="flex justify-end gap-2 mt-2">
+                                                <button @click="cancelEdit" class="text-xs px-3 py-1 text-gray-400 hover:text-white">取消</button>
+                                                <button @click="saveEdit" class="text-xs px-3 py-1 bg-green-600 text-white rounded hover:bg-green-500">保存</button>
+                                            </div>
+                                        </div>
+                                        <div v-else class="text-sm text-gray-200 leading-relaxed whitespace-pre-wrap">{{ log.text }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </transition>
+
+        <main class="w-full max-w-6xl grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-12">
+            <!-- Left Panel -->
+            <div class="md:col-span-4 flex flex-col gap-6">
+                <!-- Status Card -->
+                <div class="glass-card rounded-3xl p-8 text-center relative overflow-hidden group">
+                    <div class="relative inline-block mb-8">
+                        <div :class="['w-32 h-32 md:w-40 md:h-40 rounded-full border-4 mx-auto overflow-hidden transition relative z-10', isOnline ? 'border-green-500' : 'border-gray-700 opacity-50']">
+                            <img src="https://api.dicebear.com/7.x/notionists/svg?seed=Felix" class="w-full h-full bg-slate-800">
+                        </div>
+                        <div v-if="isOnline" class="absolute inset-0 rounded-full bg-green-500 pulse-ring"></div>
+                        <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full text-xs font-bold uppercase shadow-xl whitespace-nowrap border border-black/20 z-20" :class="status.color">
+                            <i :class="status.icon"></i> {{ status.text }}
+                        </div>
+                    </div>
+                    <h1 class="text-3xl font-bold text-white mb-4">{{ greeting }}</h1>
+                    <div class="bg-white/5 rounded-xl p-4 border border-white/5 min-h-[80px] flex flex-col justify-center">
+                        <div v-if="isOnline" class="w-full">
+                            <div class="text-lg text-cyan-400 font-medium truncate">{{ current.app || 'Looking for signal...' }}</div>
+                            <div class="text-sm text-gray-500 mt-1 font-mono flex justify-between px-2 pt-2 border-t border-white/5">
+                                <span>{{ current.detail }}</span>
+                                <span>{{ formatDuration(current.duration) }}</span>
+                            </div>
+                        </div>
+                        <div v-else class="w-full">
+                            <div class="text-lg text-gray-500 font-medium truncate">No Signal</div>
+                            <div class="text-sm text-gray-600 mt-1 italic">{{ offlineMessage }}</div>
+                        </div>
+                    </div>
+                    <a href="https://github.com/luyu14039" target="_blank" class="inline-flex items-center gap-2 mt-6 text-xs text-gray-500 hover:text-white transition-colors">
+                        <i class="fab fa-github"></i> github.com/luyu14039
+                    </a>
+                </div>
+                
+                <!-- Quick Log -->
+                <div class="glass-card rounded-2xl p-2 flex shadow-lg">
+                    <input v-model="logInput" @keyup.enter="sendLog" placeholder="记录当下的想法..." class="bg-transparent border-none text-sm w-full px-4 text-white focus:outline-none placeholder-gray-600">
+                    <button @click="sendLog" class="bg-slate-700 hover:bg-slate-600 text-white w-10 h-10 rounded-xl flex-shrink-0"><i class="fas fa-paper-plane text-xs"></i></button>
+                </div>
+                
+                <button @click="openDetailModal" class="glass-card w-full py-3 rounded-xl text-sm font-bold text-gray-400 hover:text-white hover:bg-white/10 transition flex items-center justify-center gap-2">
+                    <i class="fas fa-history text-green-500"></i> 查看每日时间轴 & 复盘
+                </button>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="md:col-span-8 space-y-6">
+                <!-- Stats Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                    <div v-for="(val, key) in displayStats" :key="key" class="glass-card rounded-3xl p-6 relative overflow-hidden group hover:-translate-y-1 transition-transform duration-300">
+                        <div :class="['absolute -right-6 -top-6 w-32 h-32 rounded-full blur-3xl opacity-10 transition group-hover:opacity-25', val.bg]"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest">{{ val.label }}</h3>
+                                <i :class="[val.icon, val.text, 'text-lg opacity-80']"></i>
+                            </div>
+                            <div class="text-4xl font-mono text-white font-bold tracking-tight">{{ formatSeconds(val.value) }}</div>
+                            <div :class="['text-xs mt-2 font-medium flex items-center gap-1 opacity-80', val.text]">
+                                <span>{{ Math.round(val.value/3600*10)/10 }} hours</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Heatmap -->
+                <div class="glass-card rounded-3xl p-6 md:p-8">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-sm font-bold text-gray-400 uppercase tracking-widest"><i class="fas fa-th mr-2"></i> 时间热力图</h2>
+                        <div class="flex bg-black/20 rounded-lg p-1 gap-1">
+                            <button v-for="d in [30,90,180]" @click="heatmapDays=d" :class="['text-xs px-2 py-1 rounded transition', heatmapDays===d ? 'bg-white/20 text-white' : 'text-gray-600']">{{d}}天</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto pb-2 scrollbar-none">
+                        <div class="flex gap-1.5 min-w-max">
+                            <div v-for="(week, i) in heatmapWeeks" :key="i" class="flex flex-col gap-1.5">
+                                <div v-for="day in week" :class="['w-3.5 h-3.5 rounded-md transition hover:scale-125 hover:z-10', getHeatColor(day.count)]" :title="day.date + ': ' + (day.count/3600).toFixed(1)+'h'"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted } = Vue;
+        createApp({
+            setup() {
+                // --- 每日更新配置 ---
+                // 你可以在这里直接填入 Cloudflare Tunnel URL (例如 'https://xxxx.trycloudflare.com')
+                // 这样每次 git push 后网页会自动使用这个地址，无需手动设置
+                const DEFAULT_TUNNEL_URL = ''; 
+
+                const apiUrl = ref(DEFAULT_TUNNEL_URL || localStorage.getItem('my_status_api_url') || '');
+                const showSettings = ref(!apiUrl.value);
+                const showDetailModal = ref(false);
+                const detailTab = ref('timeline');
+                
+                const current = ref({});
+                const todayStats = ref({});
+                const heatmapRaw = ref([]);
+                const fullHistory = ref({});
+                const isOnline = ref(false);
+                const logInput = ref("");
+                const heatmapDays = ref(90);
+                const editingLog = ref(null); // { date, index, text }
+
+                const greeting = computed(() => {
+                    const h = new Date().getHours();
+                    return h<5?"夜深了":h<11?"早上好":h<13?"中午好":h<18?"下午好":"晚上好";
+                });
+
+                const status = computed(() => {
+                    const s = current.value.status;
+                    if(!isOnline.value) {
+                         const h = new Date().getHours();
+                         if(h >= 23 || h < 6) return { text: '睡大觉去了', color: 'bg-gray-800 text-gray-400 border-gray-600', icon: 'fas fa-bed' };
+                         if(h < 11) return { text: '还没醒？', color: 'bg-orange-900/40 text-orange-300 border-orange-800', icon: 'fas fa-sun' };
+                         if(h < 18) return { text: '出去玩了？', color: 'bg-teal-900/40 text-teal-300 border-teal-800', icon: 'fas fa-paper-plane' };
+                         return { text: '摸鱼中', color: 'bg-pink-900/40 text-pink-300 border-pink-800', icon: 'fas fa-fish' };
+                    }
+                    if(s==='Research') return { text: '学术研究', color: 'bg-green-500 text-black', icon: 'fas fa-book' };
+                    if(s==='Coding') return { text: '代码开发', color: 'bg-blue-500 text-white', icon: 'fas fa-code' };
+                    if(s==='Entertainment') return { text: '影音娱乐', color: 'bg-purple-500 text-white', icon: 'fas fa-gamepad' };
+                    if(s==='Idle') return { text: '离开', color: 'bg-yellow-500 text-black', icon: 'fas fa-coffee' };
+                    return { text: '网上冲浪', color: 'bg-slate-600 text-white', icon: 'fas fa-globe' };
+                });
+
+                const offlineMessage = computed(() => {
+                    const h = new Date().getHours();
+                    if(h >= 23 || h < 6) return "Zzz... 梦里依然在Debug";
+                    if(h < 11) return "赖床是人类进步的阶梯...";
+                    if(h < 18) return "可能在现实世界探索地图...";
+                    return "正在寻找电子榨菜...";
+                });
+
+                const displayStats = computed(() => ({
+                    Research: { label: '科研投入', value: todayStats.value.Research||0, bg: 'bg-green-500', text: 'text-green-500', icon: 'fas fa-flask' },
+                    Coding: { label: '代码构建', value: todayStats.value.Coding||0, bg: 'bg-blue-500', text: 'text-blue-500', icon: 'fas fa-terminal' },
+                    Entertainment: { label: '影音娱乐', value: todayStats.value.Entertainment||0, bg: 'bg-purple-500', text: 'text-purple-500', icon: 'fas fa-film' }
+                }));
+
+                const heatmapWeeks = computed(() => {
+                    const days = [];
+                    const today = new Date();
+                    for(let i=heatmapDays.value; i>=0; i--) {
+                        const d = new Date(); d.setDate(today.getDate() - i);
+                        const str = d.toISOString().split('T')[0];
+                        const found = heatmapRaw.value.find(x => x.date === str);
+                        days.push({ date: str, count: found?found.count:0 });
+                    }
+                    const weeks = []; let week=[];
+                    days.forEach((d,i)=>{ week.push(d); if(week.length===7||i===days.length-1){weeks.push(week);week=[]} });
+                    return weeks;
+                });
+
+                const timelineData = computed(() => {
+                    // Extract "timeline" from fullHistory
+                    const res = {};
+                    Object.keys(fullHistory.value).sort().reverse().forEach(date => {
+                        const dayData = fullHistory.value[date];
+                        if(dayData.timeline && dayData.timeline.length > 0) {
+                            res[date] = dayData.timeline.reverse(); 
+                        }
+                    });
+                    return res;
+                });
+
+                const groupedLogs = computed(() => {
+                    const res = {};
+                    Object.keys(fullHistory.value).sort().reverse().forEach(date => {
+                        const dayData = fullHistory.value[date];
+                        if(dayData.logs && dayData.logs.length > 0) {
+                            res[date] = dayData.logs.reverse();
+                        }
+                    });
+                    return res;
+                });
+
+                // Methods
+                const saveSettings = () => { localStorage.setItem('my_status_api_url', apiUrl.value.trim().replace(/\/$/, '')); showSettings.value=false; location.reload(); };
+                const formatDuration = (s) => s<60?`${s}s`:s<3600?`${Math.floor(s/60)}m`: `${(s/3600).toFixed(1)}h`;
+                const formatSeconds = (s) => isNaN(s)?'0h':(s/3600).toFixed(1)+'h';
+                const getHeatColor = (c) => c===0?'bg-white/5':c<3600?'bg-green-900/60':c<14400?'bg-green-700/80':'bg-green-500 shadow-sm shadow-green-500';
+                const getTimelineColor = (s) => s==='Research'?'bg-green-500':s==='Coding'?'bg-blue-500':s==='Entertainment'?'bg-purple-500':'bg-gray-500';
+
+                const fetchData = async () => {
+                   if(!apiUrl.value) return;
+                   try {
+                       const [r1, r2] = await Promise.all([fetch(`${apiUrl.value}/api/status/now`), fetch(`${apiUrl.value}/api/stats/today`)]);
+                       if(!r1.ok) throw new Error();
+                       current.value = await r1.json(); todayStats.value = await r2.json(); isOnline.value=true;
+                   } catch{ isOnline.value=false; }
+                };
+
+                const fetchHistory = async () => {
+                    if(!apiUrl.value) return;
+                    try {
+                        const r1 = await fetch(`${apiUrl.value}/api/stats/heatmap`);
+                        heatmapRaw.value = await r1.json();
+                        const r2 = await fetch(`${apiUrl.value}/api/history/full`);
+                        fullHistory.value = await r2.json();
+                    } catch{}
+                };
+                
+                const openDetailModal = () => { showDetailModal.value=true; fetchHistory(); };
+                
+                const sendLog = async () => {
+                    if(!logInput.value) return;
+                    await fetch(`${apiUrl.value}/api/log`, { method:'POST',headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:logInput.value})});
+                    logInput.value=''; fetchHistory();
+                };
+
+                const startEdit = (date, index, text) => { editingLog.value = { date, index, text }; };
+                const cancelEdit = () => { editingLog.value = null; };
+                const saveEdit = async () => {
+                    if(!editingLog.value) return;
+                    const { date, index, text } = editingLog.value;
+                    await fetch(`${apiUrl.value}/api/log`, { 
+                        method:'PUT',
+                        headers:{'Content-Type':'application/json'}, 
+                        body:JSON.stringify({ date, index, text })
+                    });
+                    editingLog.value = null;
+                    fetchHistory();
+                };
+                const deleteLog = async (date, index) => {
+                    if(!confirm('Delete this log?')) return;
+                    await fetch(`${apiUrl.value}/api/log`, { 
+                        method:'DELETE',
+                        headers:{'Content-Type':'application/json'}, 
+                        body:JSON.stringify({ date, index })
+                    });
+                    fetchHistory();
+                };
+
+                onMounted(() => { if(apiUrl.value){ fetchData(); fetchHistory(); setInterval(fetchData, 3000); } });
+
+                return {
+                    apiUrl, showSettings, saveSettings, showDetailModal, detailTab,
+                    greeting, isOnline, current, status, displayStats, formatDuration, formatSeconds,
+                    heatmapWeeks, heatmapDays, getHeatColor, logInput, sendLog, openDetailModal,
+                    groupedLogs, timelineData, getTimelineColor,
+                    editingLog, startEdit, cancelEdit, saveEdit, deleteLog, offlineMessage
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
