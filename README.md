@@ -47,7 +47,7 @@ python app.py
 
 1.  下载 `cloudflared` 并运行：
     ```bash
-    .\cloudflared.exe tunnel --url http://localhost:5000（使用你的对应的端口）
+    cloudflared tunnel --url http://localhost:5000
     ```
 2.  复制终端输出的临时 URL (例如 `https://funny-name.trycloudflare.com`)。
 

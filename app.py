@@ -17,6 +17,7 @@ CONFIG = {
     "DATA_DIR": "data",
     "DATA_FILE": "data/history.json",
     "DEBOUNCE_SECONDS": 90, # 1.5 minutes stability check
+    "SECRET_TOKEN": os.environ.get("STATUS_WRITE_TOKEN", ""), # empty means no one is authorized
     "APPS": {
         "RESEARCH": ["winword.exe", "typora.exe", "matlab.exe", "texstudio.exe", "foxitpdfreader.exe", "acrobat.exe", "zotero.exe", "cajviewer.exe", "edgespdf.exe", "notion.exe", "obsidian.exe", "excel.exe", "powerpnt.exe"],
         "CODING": ["code.exe", "pycharm64.exe", "idea64.exe", "powershell.exe", "cmd.exe", "python.exe", "windowsterminal.exe", "cursor.exe", "sublime_text.exe", "devenv.exe", "notepad++.exe", "rstudio.exe", "clion64.exe", "goland64.exe", "webstorm64.exe", "rider64.exe"],
@@ -48,6 +49,19 @@ STATE = {
 STATE_LOCK = threading.Lock()
 
 # --- 核心逻辑 ---
+
+def _get_token(req):
+    try:
+        # Prefer header, fallback to query or JSON body
+        return req.headers.get("X-Auth") or req.args.get("token") or (req.json or {}).get("token")
+    except Exception:
+        return None
+
+def _is_authorized(req):
+    token = _get_token(req)
+    secret = CONFIG.get("SECRET_TOKEN") or ""
+    # Only authorized if secret is set and matches
+    return bool(secret) and token == secret
 
 def load_history():
     if os.path.exists(CONFIG["DATA_FILE"]):
@@ -271,12 +285,22 @@ def get_heatmap():
 
 @app.route('/api/history/full')
 def get_full_history():
-    """获取完整数据，包含时间轴和日志"""
+    """获取历史数据。未授权访问时，时间轴将被隐藏。"""
     data = load_history()
+    if not _is_authorized(request):
+        # strip timeline for all dates
+        sanitized = {}
+        for d, info in data.items():
+            safe = dict(info)
+            safe["timeline"] = []
+            sanitized[d] = safe
+        return jsonify(sanitized)
     return jsonify(data)
 
 @app.route('/api/log', methods=['POST'])
 def add_log():
+    if not _is_authorized(request):
+        return jsonify({"error": "Forbidden"}), 403
     data = request.json
     text = data.get("text")
     if not text: return jsonify({"error": "No text"}), 400
@@ -299,6 +323,8 @@ def add_log():
 
 @app.route('/api/log', methods=['DELETE'])
 def delete_log():
+    if not _is_authorized(request):
+        return jsonify({"error": "Forbidden"}), 403
     data = request.json
     date_str = data.get("date")
     index = data.get("index")
@@ -319,6 +345,8 @@ def delete_log():
 
 @app.route('/api/log', methods=['PUT'])
 def update_log():
+    if not _is_authorized(request):
+        return jsonify({"error": "Forbidden"}), 403
     data = request.json
     date_str = data.get("date")
     index = data.get("index")
