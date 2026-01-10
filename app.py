@@ -16,17 +16,18 @@ CONFIG = {
     "IDLE_THRESHOLD": 300,
     "DATA_DIR": "data",
     "DATA_FILE": "data/history.json",
-    "DEBOUNCE_SECONDS": 90, # 1.5 minutes stability check
+    "DEBOUNCE_SECONDS": 5, # 5 seconds for debugging
     "SECRET_TOKEN": os.environ.get("STATUS_WRITE_TOKEN", ""), # empty means no one is authorized
     "APPS": {
         "RESEARCH": ["winword.exe", "typora.exe", "matlab.exe", "texstudio.exe", "foxitpdfreader.exe", "acrobat.exe", "zotero.exe", "cajviewer.exe", "edgespdf.exe", "notion.exe", "obsidian.exe", "excel.exe", "powerpnt.exe"],
         "CODING": ["code.exe", "pycharm64.exe", "idea64.exe", "powershell.exe", "cmd.exe", "python.exe", "windowsterminal.exe", "cursor.exe", "sublime_text.exe", "devenv.exe", "notepad++.exe", "rstudio.exe", "clion64.exe", "goland64.exe", "webstorm64.exe", "rider64.exe"],
         "GAME": ["overwatch.exe", "steam.exe", "csgo.exe", "genshinimpact.exe", "league of legends.exe", "wuthering waves.exe", "valorant.exe", "minecraft.exe"],
+        "ENTERTAINMENT": ["哔哩哔哩.exe", "bilibili.exe", "potplayermini64.exe","哔哩哔哩.exe"],
         "MUSIC": ["cloudmusic.exe", "spotify.exe", "qqmusic.exe"],
         "BROWSERS": ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe"]
     },
     "KEYWORDS": {
-        "RESEARCH": ["gemini", "chatgpt", "claude", "arxiv", "paper", "pdf", "scholar", "overleaf", "deepseek", "doi.org", "science", "nature", "ieee", "springer", "researchgate", "cnki", "notion", "obsidian"],
+        "RESEARCH": ["gemini","deepseek","GLM","chatgpt", "claude", "arxiv", "paper", "pdf", "scholar", "overleaf", "deepseek", "doi.org", "science", "nature", "ieee", "springer", "researchgate", "cnki", "notion", "obsidian"],
         "ENTERTAINMENT": ["bilibili", "youtube", "netflix", "twitch", "douyu", "huya", "iqiyi", "video", "movie", "steam"],
         "CODING": ["github", "stackoverflow", "csdn", "juejin", "v2ex", "docs", "api", "tutorial", "python", "java", "cpp", "react", "vue"]
     }
@@ -128,6 +129,7 @@ def classify_activity(process_name, title):
     if process_name in [x.lower() for x in CONFIG["APPS"]["RESEARCH"]]: return "Research", process_name.split('.')[0]
     if process_name in [x.lower() for x in CONFIG["APPS"]["CODING"]]: return "Coding", "IDE"
     if process_name in [x.lower() for x in CONFIG["APPS"]["GAME"]]: return "Entertainment", "Gaming"
+    if process_name in [x.lower() for x in CONFIG["APPS"]["ENTERTAINMENT"]]: return "Entertainment", "Video"
         
     # Priority 2: Browser Keywords
     if process_name in [x.lower() for x in CONFIG["APPS"]["BROWSERS"]]:

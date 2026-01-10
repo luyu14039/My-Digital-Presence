@@ -223,7 +223,7 @@
                 // --- 每日更新配置 ---
                 // 你可以在这里直接填入 Cloudflare Tunnel URL (例如 'https://xxxx.trycloudflare.com')
                 // 这样每次 git push 后网页会自动使用这个地址，无需手动设置
-                const DEFAULT_TUNNEL_URL = 'https://approved-rice-graduate-combining.trycloudflare.com'; 
+                const DEFAULT_TUNNEL_URL = 'https://ensuring-wales-hostels-involving.trycloudflare.com'; 
 
                 // ⚠️ 安全检查：从 URL 参数 (?token=xxx) 读取密钥并自动保存
                 // 这样你可以收藏一个带 token 的书签 (e.g. https://your.page/?token=123) 实现免登陆
@@ -236,7 +236,7 @@
                     // window.history.replaceState({}, document.title, window.location.pathname);
                 }
 
-                const apiUrl = ref(DEFAULT_TUNNEL_URL || localStorage.getItem('my_status_api_url') || '');
+                const apiUrl = ref(localStorage.getItem('my_status_api_url') || DEFAULT_TUNNEL_URL || '');
                 const authToken = ref(urlToken || localStorage.getItem('my_status_auth_token') || '');
                 const showSettings = ref(!apiUrl.value);
                 const showDetailModal = ref(false);
